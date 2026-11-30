@@ -60,11 +60,8 @@ export function BalancesPage() {
       />
 
       <div className="metrics">
-        <div className="metric">
-          <span>{t("balances.totalAdvance")}</span>
-          {loading ? <Skeleton className="skeleton-line-lg" /> : <strong>{formatMoney(totalAdvance)}</strong>}
-          <small>{t("balances.totalAdvanceHint").replace("{cash}", formatMoney(totalCash)).replace("{claim}", formatMoney(totalClaimed))}</small>
-        </div>
+        <div className="metric"><span>{t("balances.totalCash")}</span>{loading ? <Skeleton className="skeleton-line-lg" /> : <strong>{formatMoney(totalCash)}</strong>}</div>
+        <div className="metric"><span>{t("balances.totalClaimed")}</span>{loading ? <Skeleton className="skeleton-line-lg" /> : <strong>{formatMoney(totalClaimed)}</strong>}</div>
         <div className="metric">
           <span>{t("balances.totalMeals")}</span>
           {loading ? <Skeleton className="skeleton-line-lg" /> : <strong>{formatMoney(totalMeals)}</strong>}
@@ -105,8 +102,8 @@ export function BalancesPage() {
             rows={rows}
             columns={[
               { header: t("meals.colName"), key: "name", render: (row) => (row.userId === myId ? <strong>{row.userName} ({t("balances.you")})</strong> : row.userName || "—") },
-              { header: t("balance.cash"), key: "cash", render: (row) => formatMoney(cashOf(row)) },
-              { header: t("balance.claimed"), key: "claim", render: (row) => formatMoney(row.claimed) },
+              { header: t("balances.colCash"), key: "cash", render: (row) => formatMoney(cashOf(row)) },
+              { header: t("balances.colClaimed"), key: "claim", render: (row) => formatMoney(row.claimed) },
               {
                 header: t("balance.charged"),
                 key: "meals",
