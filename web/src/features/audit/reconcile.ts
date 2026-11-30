@@ -27,6 +27,7 @@ export type PersonCheck = {
   userId: string;
   userName: string;
   credited: number;
+  claimed: number;
   adjusted: number;
   charged: number;
   mealCost: number;
@@ -40,6 +41,7 @@ export type Reconciliation = {
     charges: number;
     mealCharged: number;
     credits: number;
+    claims: number;
     adjustments: number;
     advanceNet: number;
     balances: number;
@@ -53,7 +55,7 @@ export type Reconciliation = {
   issues: string[];
 };
 
-const KNOWN_TYPES = new Set(["credit", "charge", "adjustment"]);
+const KNOWN_TYPES = new Set(["credit", "claim", "charge", "adjustment"]);
 const differs = (a: number, b: number) => Math.abs(roundMoney(a) - roundMoney(b)) > 0.005;
 const money = (value: unknown) => roundMoney(Number(value ?? 0));
 const show = (value: number) => value.toFixed(2);
@@ -128,7 +130,7 @@ export function reconcile(expenses: ExpenseRecord[], ledger: LedgerEntry[], meal
   const person = (userId: string, userName: string) => {
     let current = people.get(userId);
     if (!current) {
-      current = { adjusted: 0, balance: 0, charged: 0, credited: 0, issues: [], mealCost: 0, userId, userName };
+      current = { adjusted: 0, balance: 0, charged: 0, claimed: 0, credited: 0, issues: [], mealCost: 0, userId, userName };
       people.set(userId, current);
     }
     if (!current.userName && userName) current.userName = userName;
@@ -143,6 +145,7 @@ export function reconcile(expenses: ExpenseRecord[], ledger: LedgerEntry[], meal
     const current = person(String(entry.UserId), String(entry.UserName ?? ""));
     if (entry.EntryType === "charge") current.charged = roundMoney(current.charged + money(entry.Amount));
     else if (entry.EntryType === "adjustment") current.adjusted = roundMoney(current.adjusted + money(entry.Amount));
+    else if (entry.EntryType === "claim") current.claimed = roundMoney(current.claimed + money(entry.Amount));
     else current.credited = roundMoney(current.credited + money(entry.Amount));
   }
   for (const meal of meals) {
@@ -151,7 +154,7 @@ export function reconcile(expenses: ExpenseRecord[], ledger: LedgerEntry[], meal
     current.mealCost = roundMoney(current.mealCost + money(meal.ChargeAmount));
   }
   for (const current of people.values()) {
-    current.balance = roundMoney(current.credited + current.adjusted - current.charged);
+    current.balance = roundMoney(current.credited + current.claimed + current.adjusted - current.charged);
     if (differs(current.charged, current.mealCost)) {
       current.issues.push(`Ledger snacks cost ${show(current.charged)} vs snacks history ${show(current.mealCost)}.`);
     }
@@ -161,10 +164,11 @@ export function reconcile(expenses: ExpenseRecord[], ledger: LedgerEntry[], meal
   const peopleList = [...people.values()].sort((a, b) => a.userName.localeCompare(b.userName));
   const totals = {
     adjustments: sum(peopleList.map((row) => row.adjusted)),
-    advanceNet: sum(peopleList.map((row) => row.credited + row.adjusted)),
+    advanceNet: sum(peopleList.map((row) => row.credited + row.claimed + row.adjusted)),
     balances: sum(peopleList.map((row) => row.balance)),
     cashRemaining: 0,
     charges: sum(charges.map((entry) => money(entry.Amount))),
+    claims: sum(peopleList.map((row) => row.claimed)),
     credits: sum(peopleList.map((row) => row.credited)),
     due: sum(peopleList.filter((row) => row.balance < 0).map((row) => -row.balance)),
     dueCount: peopleList.filter((row) => row.balance < 0).length,

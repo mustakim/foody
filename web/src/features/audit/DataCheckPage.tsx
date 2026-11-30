@@ -89,7 +89,8 @@ export function DataCheckPage() {
               rows={onlyProblems ? problemPeople : result.people}
               columns={[
                 { header: t("meals.colName"), key: "name", render: (row) => row.userName || row.userId },
-                { header: t("balance.credited"), key: "advance", render: (row) => formatMoney(row.credited + row.adjusted) },
+                { header: t("balance.cash"), key: "cash", render: (row) => formatMoney(row.credited + row.adjusted) },
+                { header: t("balance.claimed"), key: "claim", render: (row) => formatMoney(row.claimed) },
                 { header: t("audit.chargedCol"), key: "charged", render: (row) => formatMoney(row.charged) },
                 { header: t("audit.historyCol"), key: "history", render: (row) => formatMoney(row.mealCost) },
                 { header: t("members.balance"), key: "balance", render: (row) => <span className={row.balance < 0 ? "amount-negative" : "amount-positive"}>{formatMoney(row.balance)}</span> },

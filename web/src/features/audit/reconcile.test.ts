@@ -43,6 +43,14 @@ describe("reconcile", () => {
     expect(result.people.find((row) => row.userId === "u2")?.issues[0]).toMatch(/snacks history 0.00/);
   });
 
+  it("counts office claims in the balance and flags no unknown type", () => {
+    const withClaim = [...ledger, { Amount: 75, EntryType: "claim" as const, UserId: "u2", UserName: "B" }];
+    const result = reconcile(expenses, withClaim, meals);
+    expect(result.people.find((row) => row.userId === "u2")).toMatchObject({ balance: 125, claimed: 75, credited: 100 });
+    expect(result.totals).toMatchObject({ advanceNet: 675, claims: 75 });
+    expect(result.issues.some((issue) => /unknown type/.test(issue))).toBe(false);
+  });
+
   it("ignores uncharged sign-ups", () => {
     const result = reconcile(expenses.slice(0, 1), ledger, [...meals, { ChargeAmount: 0, IsCharged: false, MealDate: "2026-11-16", UserId: "u1" }]);
     expect(result.days.find((day) => day.date === "2026-11-16")?.issues).toEqual([]);

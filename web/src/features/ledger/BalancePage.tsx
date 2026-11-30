@@ -7,9 +7,9 @@ import { EmptyState } from "../../shared/ui/EmptyState";
 import { ErrorState } from "../../shared/ui/ErrorState";
 import { PageHeader } from "../../shared/ui/PageHeader";
 import { Skeleton } from "../../shared/ui/Skeleton";
-import { StatusPill } from "../../shared/ui/StatusPill";
 import { useCurrentUser } from "../profile/useCurrentUser";
-import { balancesByUser, signedAmount } from "./ledgerApi";
+import { EntryTypePill } from "./EntryTypePill";
+import { balancesByUser, cashOf, signedAmount } from "./ledgerApi";
 import type { LedgerEntry } from "./ledgerApi";
 import { useLedger } from "./useLedger";
 
@@ -19,7 +19,7 @@ export function BalancePage() {
   const userId = me.data?.data?.itemId;
   const ledger = useLedger(userId, Boolean(userId));
   const entries = ledger.data ?? [];
-  const totals = (userId && balancesByUser(entries).get(userId)) || { adjusted: 0, balance: 0, charged: 0, credited: 0 };
+  const totals = (userId && balancesByUser(entries).get(userId)) || { adjusted: 0, balance: 0, charged: 0, claimed: 0, credited: 0 };
   const loading = me.isLoading || ledger.isLoading;
 
   return (
@@ -36,9 +36,9 @@ export function BalancePage() {
           {loading ? <Skeleton className="skeleton-line-lg" /> : <strong className={totals.balance < 0 ? "amount-negative" : ""}>{formatMoney(totals.balance)}</strong>}
           <small>{totals.balance < 0 ? t("balance.owe") : t("balance.ok")}</small>
         </div>
-        <div className="metric"><span>{t("balance.credited")}</span>{loading ? <Skeleton className="skeleton-line-lg" /> : <strong>{formatMoney(totals.credited)}</strong>}</div>
+        <div className="metric"><span>{t("balance.cash")}</span>{loading ? <Skeleton className="skeleton-line-lg" /> : <strong>{formatMoney(cashOf(totals))}</strong>}{totals.adjusted ? <small>{t("balance.cashHint")}</small> : null}</div>
+        <div className="metric"><span>{t("balance.claimed")}</span>{loading ? <Skeleton className="skeleton-line-lg" /> : <strong>{formatMoney(totals.claimed)}</strong>}<small>{t("balance.claimedHint")}</small></div>
         <div className="metric"><span>{t("balance.charged")}</span>{loading ? <Skeleton className="skeleton-line-lg" /> : <strong>{formatMoney(totals.charged)}</strong>}</div>
-        {totals.adjusted ? <div className="metric"><span>{t("balance.adjusted")}</span><strong>{totals.adjusted > 0 ? "+" : ""}{formatMoney(totals.adjusted)}</strong></div> : null}
       </div>
 
       <div className="panel">
@@ -57,9 +57,7 @@ export function BalancePage() {
               {
                 header: t("balance.type"),
                 key: "type",
-                render: (row) => <StatusPill tone={row.EntryType === "charge" ? "warn" : row.EntryType === "adjustment" ? "neutral" : "good"}>
-                    {row.EntryType === "charge" ? t("balance.mealCharge") : row.EntryType === "adjustment" ? t("balance.adjustment") : t("balance.credit")}
-                  </StatusPill>
+                render: (row) => <EntryTypePill entry={row} />
               },
               { header: t("expenses.note"), key: "note", render: (row) => row.Note || "—" },
               {

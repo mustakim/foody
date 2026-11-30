@@ -10,13 +10,15 @@ import { FormField } from "../../shared/ui/FormField";
 import { Modal } from "../../shared/ui/Modal";
 import { balanceOf, signedAmount } from "./ledgerApi";
 import type { LedgerEntry } from "./ledgerApi";
-import { useAddAdjustment, useAddCredit, useDeleteLedgerEntry, useLedger } from "./useLedger";
+import { EntryTypePill } from "./EntryTypePill";
+import { useAddAdjustment, useAddClaim, useAddCredit, useDeleteLedgerEntry, useLedger } from "./useLedger";
 
-type Mode = "advance" | "deduct" | "set";
+type Mode = "advance" | "claim" | "deduct" | "set";
 
-// Admin-only money controls for one person: record advance paid, deduct
-// money, or set the balance to an exact figure (saved as an adjustment for
-// the difference). Mistaken advances/adjustments can be deleted from the list.
+// Admin-only money controls for one person: record cash paid in, record an
+// amount claimed from the office, deduct, or set the balance to an exact
+// figure (saved as an adjustment for the difference). Mistaken entries can
+// be deleted from the list.
 export function CreditDialog({ enteredByName, member, onClose }: { enteredByName: string; member: { userId: string; userName: string }; onClose: () => void }) {
   const { t } = useT();
   const [mode, setMode] = useState<Mode>("advance");
@@ -26,20 +28,22 @@ export function CreditDialog({ enteredByName, member, onClose }: { enteredByName
   const [confirmDelete, setConfirmDelete] = useState<LedgerEntry | null>(null);
   const ledger = useLedger(member.userId);
   const addCredit = useAddCredit();
+  const addClaim = useAddClaim();
   const addAdjustment = useAddAdjustment();
   const remove = useDeleteLedgerEntry();
 
   const current = balanceOf(ledger.data ?? []);
   const value = Number(amount);
-  const change = !(amount !== "" && Number.isFinite(value)) ? 0 : roundMoney(mode === "advance" ? value : mode === "deduct" ? -value : value - current);
+  const change = !(amount !== "" && Number.isFinite(value)) ? 0 : roundMoney(mode === "advance" || mode === "claim" ? value : mode === "deduct" ? -value : value - current);
   const valid = mode === "set" ? amount !== "" && change !== 0 : value > 0;
-  const pending = addCredit.isPending || addAdjustment.isPending;
-  const error = addCredit.error ?? addAdjustment.error ?? remove.error;
+  const pending = addCredit.isPending || addClaim.isPending || addAdjustment.isPending;
+  const error = addCredit.error ?? addClaim.error ?? addAdjustment.error ?? remove.error;
   const editable = (ledger.data ?? []).filter((entry) => entry.EntryType !== "charge");
 
   function submit() {
     const input = { ...member, enteredByName, entryDate };
     if (mode === "advance") addCredit.mutate({ ...input, amount: value, note }, { onSuccess: onClose });
+    else if (mode === "claim") addClaim.mutate({ ...input, amount: value, note }, { onSuccess: onClose });
     else addAdjustment.mutate({ ...input, amount: change, note }, { onSuccess: onClose });
   }
 
@@ -47,7 +51,7 @@ export function CreditDialog({ enteredByName, member, onClose }: { enteredByName
     <Modal title={`${t("money.title")}: ${member.userName}`} onClose={onClose}>
       <form className="dialog-form" onSubmit={(event) => { event.preventDefault(); submit(); }}>
         <div className="segmented" role="radiogroup" aria-label={t("money.title")}>
-          {(["advance", "deduct", "set"] as const).map((option) => (
+          {(["advance", "claim", "deduct", "set"] as const).map((option) => (
             <button key={option} type="button" role="radio" aria-checked={mode === option} className={mode === option ? "segmented-on" : ""} onClick={() => setMode(option)}>
               {t(`money.${option}`)}
             </button>
@@ -67,8 +71,8 @@ export function CreditDialog({ enteredByName, member, onClose }: { enteredByName
         <DateField label={t("expenses.date")} type="date" max={todayKey()} required value={entryDate} onChange={(event) => setEntryDate(event.target.value)} />
         <FormField
           label={t("expenses.note")}
-          placeholder={mode === "advance" ? t("members.creditNotePlaceholder") : t("money.notePlaceholder")}
-          required={mode !== "advance"}
+          placeholder={mode === "advance" ? t("members.creditNotePlaceholder") : mode === "claim" ? t("money.claimNotePlaceholder") : t("money.notePlaceholder")}
+          required={mode === "deduct" || mode === "set"}
           value={note}
           onChange={(event) => setNote(event.target.value)}
         />
@@ -92,7 +96,7 @@ export function CreditDialog({ enteredByName, member, onClose }: { enteredByName
           {editable.map((entry) => (
             <div key={itemId(entry)} className="people-row">
               <span className="money-entry-text">
-                <strong>{entry.EntryType === "adjustment" ? t("balance.adjustment") : t("balance.credit")} · {entry.EntryDate}</strong>
+                <strong><EntryTypePill entry={entry} /> {entry.EntryDate}</strong>
                 <small>{entry.Note || "—"}</small>
               </span>
               <span className={signedAmount(entry) < 0 ? "amount-negative" : "amount-positive"}>{signedAmount(entry) > 0 ? "+" : ""}{formatMoney(signedAmount(entry))}</span>

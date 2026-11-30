@@ -2,8 +2,8 @@ import { formatMoney, roundMoney } from "../../lib/blocks/items";
 import { useT } from "../../lib/i18n/LocalizationProvider";
 import { DataTable } from "../../shared/ui/DataTable";
 import { Modal } from "../../shared/ui/Modal";
-import { StatusPill } from "../../shared/ui/StatusPill";
-import { signedAmount } from "./ledgerMath";
+import { EntryTypePill } from "./EntryTypePill";
+import { cashOf, signedAmount } from "./ledgerMath";
 import type { LedgerEntry, UserBalance } from "./ledgerMath";
 
 // Everything behind one person's numbers on Everyone's balance: snacks cost
@@ -26,7 +26,8 @@ export function PersonBreakdown({ entries, person, onClose }: { entries: LedgerE
     <Modal title={person.userName} onClose={onClose}>
       <div className="breakdown">
         <div className="charge-summary">
-          <div><span>{t("balance.credited")}</span><strong>{formatMoney(roundMoney(person.credited + person.adjusted))}</strong></div>
+          <div><span>{t("balance.cash")}</span><strong>{formatMoney(cashOf(person))}</strong></div>
+          <div><span>{t("balance.claimed")}</span><strong>{formatMoney(person.claimed)}</strong></div>
           <div><span>{t("balance.charged")}</span><strong>{formatMoney(person.charged)}</strong></div>
           <div><span>{t("members.balance")}</span><strong className={person.balance < 0 ? "amount-negative" : "amount-positive"}>{formatMoney(person.balance)}</strong></div>
         </div>
@@ -49,11 +50,7 @@ export function PersonBreakdown({ entries, person, onClose }: { entries: LedgerE
             {
               header: t("balance.type"),
               key: "type",
-              render: (row) => (
-                <StatusPill tone={row.EntryType === "charge" ? "warn" : row.EntryType === "adjustment" ? "neutral" : "good"}>
-                  {row.EntryType === "charge" ? t("balance.mealCharge") : row.EntryType === "adjustment" ? t("balance.adjustment") : t("balance.credit")}
-                </StatusPill>
-              )
+              render: (row) => <EntryTypePill entry={row} />
             },
             {
               header: t("members.amount"),

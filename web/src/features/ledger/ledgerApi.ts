@@ -4,7 +4,7 @@ import { itemId, listAllItems, roundMoney } from "../../lib/blocks/items";
 import type { LedgerEntry } from "./ledgerMath";
 
 export type { LedgerEntry, UserBalance } from "./ledgerMath";
-export { balanceOf, balancesByUser, chargesForExpense, signedAmount } from "./ledgerMath";
+export { balanceOf, balancesByUser, cashOf, chargesForExpense, signedAmount } from "./ledgerMath";
 
 const ledger = blocksClient.data.collection<LedgerEntry>("LedgerEntry", {
   fields: ["UserId", "UserName", "EntryType", "Amount", "EntryDate", "Note", "DailyExpenseId", "EnteredByName", "CreatedDate"]
@@ -28,6 +28,21 @@ export function addCredit(input: { userId: string; userName: string; amount: num
   });
 }
 
+// An amount claimed from the office on the person's behalf; it adds to
+// their balance but is kept apart from the cash they paid in.
+export function addClaim(input: { userId: string; userName: string; amount: number; note: string; entryDate: string; enteredByName: string }) {
+  if (!(input.amount > 0)) throw new Error("The claimed amount must be more than zero.");
+  return ledger.create({
+    Amount: roundMoney(input.amount),
+    EnteredByName: input.enteredByName,
+    EntryDate: input.entryDate,
+    EntryType: "claim",
+    Note: input.note,
+    UserId: input.userId,
+    UserName: input.userName
+  });
+}
+
 export function addAdjustment(input: { userId: string; userName: string; amount: number; note: string; entryDate: string; enteredByName: string }) {
   const amount = roundMoney(input.amount);
   if (!amount) throw new Error("The adjustment can't be zero.");
@@ -43,7 +58,7 @@ export function addAdjustment(input: { userId: string; userName: string; amount:
   });
 }
 
-// For undoing a mistaken advance or adjustment. Meal charges belong to a
+// For undoing a mistaken cash top-up, claim or adjustment. Meal charges belong to a
 // day's expense, so they aren't removed one by one.
 export function deleteLedgerEntry(entry: LedgerEntry) {
   if (entry.EntryType === "charge") throw new Error("Snacks charges can't be deleted here.");

@@ -11,16 +11,15 @@ import { PageHeader } from "../../shared/ui/PageHeader";
 import { Skeleton } from "../../shared/ui/Skeleton";
 import { useExpenses } from "../expenses/useExpenses";
 import { isAdmin, useCurrentUser } from "../profile/useCurrentUser";
-import { balancesByUser } from "./ledgerApi";
+import { balancesByUser, cashOf } from "./ledgerApi";
 import type { UserBalance } from "./ledgerApi";
 import { PersonBreakdown } from "./PersonBreakdown";
 import { useLedger } from "./useLedger";
 
-// Everyone's advance, meal cost and balance, built from the shared ledger so
-// regular users can see it without the IAM user-list permission.
-// Admin adjustments (deductions, corrections) are shown as part of the
-// advance, so each row still reads advance - meal cost = balance.
-const netAdvance = (row: UserBalance) => roundMoney(row.credited + row.adjusted);
+// Everyone's cash, office claims, snacks cost and balance, built from the
+// shared ledger so regular users can see it without the IAM user-list
+// permission. Admin adjustments count as cash, so each row reads
+// cash + claim - snacks cost = balance.
 
 export function BalancesPage() {
   const { t } = useT();
@@ -37,7 +36,9 @@ export function BalancesPage() {
   );
   const query = search.trim().toLowerCase();
   const rows = all.filter((row) => !query || row.userName.toLowerCase().includes(query));
-  const totalAdvance = roundMoney(all.reduce((sum, row) => sum + netAdvance(row), 0));
+  const totalCash = roundMoney(all.reduce((sum, row) => sum + cashOf(row), 0));
+  const totalClaimed = roundMoney(all.reduce((sum, row) => sum + row.claimed, 0));
+  const totalAdvance = roundMoney(totalCash + totalClaimed);
   // Meal cost comes from the days' expenses themselves, so it matches the
   // Expenses page even if a person's charge is missing from the ledger.
   const totalMeals = roundMoney((expenses.data ?? []).reduce((sum, expense) => sum + Number(expense.TotalAmount ?? 0), 0));
@@ -59,7 +60,11 @@ export function BalancesPage() {
       />
 
       <div className="metrics">
-        <div className="metric"><span>{t("balances.totalAdvance")}</span>{loading ? <Skeleton className="skeleton-line-lg" /> : <strong>{formatMoney(totalAdvance)}</strong>}</div>
+        <div className="metric">
+          <span>{t("balances.totalAdvance")}</span>
+          {loading ? <Skeleton className="skeleton-line-lg" /> : <strong>{formatMoney(totalAdvance)}</strong>}
+          <small>{t("balances.totalAdvanceHint").replace("{cash}", formatMoney(totalCash)).replace("{claim}", formatMoney(totalClaimed))}</small>
+        </div>
         <div className="metric">
           <span>{t("balances.totalMeals")}</span>
           {loading ? <Skeleton className="skeleton-line-lg" /> : <strong>{formatMoney(totalMeals)}</strong>}
@@ -100,7 +105,8 @@ export function BalancesPage() {
             rows={rows}
             columns={[
               { header: t("meals.colName"), key: "name", render: (row) => (row.userId === myId ? <strong>{row.userName} ({t("balances.you")})</strong> : row.userName || "—") },
-              { header: t("balance.credited"), key: "advance", render: (row) => formatMoney(netAdvance(row)) },
+              { header: t("balance.cash"), key: "cash", render: (row) => formatMoney(cashOf(row)) },
+              { header: t("balance.claimed"), key: "claim", render: (row) => formatMoney(row.claimed) },
               {
                 header: t("balance.charged"),
                 key: "meals",

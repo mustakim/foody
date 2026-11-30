@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { addAdjustment, addCredit, deleteLedgerEntry, listLedger } from "./ledgerApi";
+import { addAdjustment, addClaim, addCredit, deleteLedgerEntry, listLedger } from "./ledgerApi";
 
 export function useLedger(userId?: string, enabled = true) {
   return useQuery({
@@ -18,5 +18,6 @@ function useLedgerMutation<T>(mutationFn: (input: T) => Promise<unknown>) {
 }
 
 export const useAddCredit = () => useLedgerMutation(addCredit);
+export const useAddClaim = () => useLedgerMutation(addClaim);
 export const useAddAdjustment = () => useLedgerMutation(addAdjustment);
 export const useDeleteLedgerEntry = () => useLedgerMutation(deleteLedgerEntry);
