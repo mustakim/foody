@@ -35,6 +35,9 @@ export function ChargeDayForm({ enteredByName, expenseDate }: { enteredByName: s
   const attach = useAttachReceipts();
 
   if (expense.isLoading || entries.isLoading) return <Skeleton className="skeleton-line" />;
+  if (expense.isError) return <Alert tone="error">{expense.error.message}</Alert>;
+  if (entries.isError) return <Alert tone="error">{entries.error.message}</Alert>;
+  if (expense.data && ledger.isError) return <Alert tone="error">{ledger.error.message}</Alert>;
 
   if (expense.data && !editing) {
     return (

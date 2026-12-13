@@ -33,8 +33,8 @@ describe("pickSignup", () => {
   });
 
   it("keeps the first when none is charged, and handles a single entry", () => {
-    const a = { ItemId: "a" };
-    expect(pickSignup([a, { ItemId: "b" }]).entry).toBe(a);
+    const a = { IsCharged: false, ItemId: "a" };
+    expect(pickSignup([a, { IsCharged: false, ItemId: "b" }]).entry).toBe(a);
     expect(pickSignup([a])).toEqual({ duplicates: [], entry: a });
   });
 });

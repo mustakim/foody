@@ -13,8 +13,9 @@ export function normalizeItems<T>(response: unknown): T[] {
 
 // The gateway caps how many items one page returns, whatever pageSize is
 // asked for, so reading "everything" walks pages until the server's own
-// totalCount is reached. Pages are sorted by ItemId so records can't shift
-// between pages, and duplicates are dropped by id.
+// totalCount is reached. ItemId is a projected field, not the stored sort
+// key: sorting on it leaves all records tied and pages can overlap. Use the
+// database's unique _id key to give pagination a deterministic order.
 const PAGE_SIZE = 100;
 const MAX_PAGES = 500;
 
@@ -34,18 +35,24 @@ export async function listAllItems<T extends Record<string, unknown>>(collection
   let unkeyed: T[] = [];
   let expected: number | undefined;
   for (let pageNo = 1; pageNo <= MAX_PAGES; pageNo++) {
-    const response = await collection.list({ filter, pageNo, pageSize: PAGE_SIZE, sort: { ItemId: 1 } });
+    const response = await collection.list({ filter, pageNo, pageSize: PAGE_SIZE, sort: { _id: 1 } });
     const page = normalizeItems<T>(response);
     expected ??= pageTotalCount(response);
+    const before = byId.size + unkeyed.length;
     for (const item of page) {
       const id = item.ItemId ?? item.itemId ?? item.id;
       if (id) byId.set(String(id), item);
       else unkeyed = [...unkeyed, item];
     }
     const read = byId.size + unkeyed.length;
-    if (page.length === 0 || (expected !== undefined ? read >= expected : page.length < PAGE_SIZE)) break;
+    if (expected !== undefined && read >= expected) return [...byId.values(), ...unkeyed];
+    if (page.length === 0) {
+      if (expected !== undefined) throw new Error(`Only ${read} of ${expected} records could be loaded. Refresh before changing any data.`);
+      return [...byId.values(), ...unkeyed];
+    }
+    if (read === before) throw new Error("The server returned a repeated page of records. Refresh before changing any data.");
   }
-  return [...byId.values(), ...unkeyed];
+  throw new Error("Not all records could be loaded. Refresh before changing any data.");
 }
 
 export function itemId(item: Record<string, unknown>): string {
