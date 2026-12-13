@@ -1,0 +1,54 @@
+# On every change to main: test and build the app, then move the `dev`
+# branch to the same commit. Blocks Release builds the `dev` environment
+# from `dev`, so after this the live site is one `npm run deploy` away
+# (see web/scripts/deploy.sh: the Blocks CLI signs in through a browser,
+# so the deploy itself can't run unattended on a GitHub runner).
+name: main
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: main
+  cancel-in-progress: false
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx tsc -b --noEmit
+      - run: npm test
+      - run: npm run build
+
+  sync-dev:
+    needs: test-and-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Fast-forward only: if someone committed straight to dev, stop and
+      # say so rather than overwrite their work.
+      - name: Fast-forward dev to main
+        run: |
+          git fetch origin dev
+          if git merge-base --is-ancestor origin/dev "$GITHUB_SHA"; then
+            git push origin "$GITHUB_SHA:refs/heads/dev"
+          else
+            echo "::error::dev has commits that aren't on main; merge them into main first."
+            exit 1
+          fi
