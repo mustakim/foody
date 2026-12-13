@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canCancel, todayKey } from "./mealRules";
+import { canCancel, pickSignup, todayKey } from "./mealRules";
 
 const at = (hour: number, minute = 0) => new Date(2026, 10, 17, hour, minute);
 
@@ -21,5 +21,20 @@ describe("canCancel", () => {
 
   it("todayKey uses the local date", () => {
     expect(todayKey(at(0, 5))).toBe("2026-11-17");
+  });
+});
+
+describe("pickSignup", () => {
+  it("keeps the charged sign-up and marks the rest as duplicates", () => {
+    const a = { IsCharged: false, ItemId: "a" };
+    const b = { IsCharged: true, ItemId: "b" };
+    const c = { IsCharged: true, ItemId: "c" };
+    expect(pickSignup([a, b, c])).toEqual({ duplicates: [a, c], entry: b });
+  });
+
+  it("keeps the first when none is charged, and handles a single entry", () => {
+    const a = { ItemId: "a" };
+    expect(pickSignup([a, { ItemId: "b" }]).entry).toBe(a);
+    expect(pickSignup([a])).toEqual({ duplicates: [], entry: a });
   });
 });

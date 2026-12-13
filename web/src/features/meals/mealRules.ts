@@ -16,3 +16,10 @@ export function canCancel(mealDate: string, now = new Date()): boolean {
   if (mealDate > today) return true;
   return mealDate === today && now.getHours() < CANCEL_CUTOFF_HOUR;
 }
+
+// One sign-up per person per day: the charged one if any, else the first.
+// Anything else for the same person is a duplicate to be removed.
+export function pickSignup<T extends { IsCharged?: boolean }>(entries: T[]): { entry?: T; duplicates: T[] } {
+  const entry = entries.find((item) => item.IsCharged) ?? entries[0];
+  return { duplicates: entries.filter((item) => item !== entry), entry };
+}

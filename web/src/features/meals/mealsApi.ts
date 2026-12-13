@@ -18,7 +18,7 @@ const mealEntries = blocksClient.data.collection<MealEntry>("MealEntry", {
   fields: ["UserId", "UserName", "UserEmail", "MealDate", "IsCharged", "ChargeAmount", "CreatedDate"]
 });
 
-export { todayKey } from "./mealRules";
+export { pickSignup, todayKey } from "./mealRules";
 
 export async function listMealEntries(mealDate: string): Promise<MealEntry[]> {
   // Filter again locally so a gateway that ignores an unsupported filter
@@ -26,8 +26,12 @@ export async function listMealEntries(mealDate: string): Promise<MealEntry[]> {
   return (await listAllItems<MealEntry>(mealEntries, { MealDate: mealDate })).filter((entry) => entry.MealDate === mealDate);
 }
 
-export function joinMeal(profile: BlocksUser, mealDate: string) {
+// Re-checks the server first, so a second tab or a double click can't sign
+// the same person up twice for one day.
+export async function joinMeal(profile: BlocksUser, mealDate: string) {
   if (!profile.itemId) throw new Error("Your user id is missing; sign in again.");
+  const existing = (await listMealEntries(mealDate)).find((entry) => entry.UserId === profile.itemId);
+  if (existing) return existing;
   return mealEntries.create({
     ChargeAmount: 0,
     IsCharged: false,

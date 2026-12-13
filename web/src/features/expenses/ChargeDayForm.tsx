@@ -9,6 +9,7 @@ import { Skeleton } from "../../shared/ui/Skeleton";
 import { chargesForExpense } from "../ledger/ledgerApi";
 import type { LedgerEntry } from "../ledger/ledgerApi";
 import { useLedger } from "../ledger/useLedger";
+import { pickSignup } from "../meals/mealsApi";
 import type { MealEntry } from "../meals/mealsApi";
 import { useMealEntries } from "../meals/useMeals";
 import { useMembers } from "../members/useMembers";
@@ -127,7 +128,19 @@ function DayForm({ charges, enteredByName, entries, expense, expenseDate, onDone
   const [search, setSearch] = useState("");
 
   // Every member, plus anyone signed up or charged who isn't in the member list.
-  const signups = new Map(entries.filter((entry) => entry.UserId).map((entry) => [String(entry.UserId), entry]));
+  // A person can end up with two sign-ups for one day; use one and remove
+  // the rest on save, so snacks history can't count them twice.
+  const byUser = new Map<string, MealEntry[]>();
+  for (const entry of entries) {
+    if (entry.UserId) byUser.set(String(entry.UserId), [...(byUser.get(String(entry.UserId)) ?? []), entry]);
+  }
+  const signups = new Map<string, MealEntry>();
+  const duplicateSignups: MealEntry[] = [];
+  for (const [userId, list] of byUser) {
+    const { entry, duplicates } = pickSignup(list);
+    if (entry) signups.set(userId, entry);
+    duplicateSignups.push(...duplicates);
+  }
   const charged = new Map(charges.filter((entry) => entry.UserId).map((entry) => [String(entry.UserId), entry]));
   const rows: Person[] = (members.data ?? [])
     .filter((member) => member.itemId)
@@ -179,7 +192,7 @@ function DayForm({ charges, enteredByName, entries, expense, expenseDate, onDone
 
   function submit() {
     const people = includedRows.map((row) => ({ amount: amountFor(row.userId), entry: row.entry, userEmail: row.userEmail, userId: row.userId, userName: row.userName }));
-    const removed = rows.filter((row) => row.entry && !isTicked(row)).map((row) => row.entry!);
+    const removed = [...rows.filter((row) => row.entry && !isTicked(row)).map((row) => row.entry!), ...duplicateSignups];
     if (expense) {
       update.mutate({ charges, enteredByName, expense, note, people, removed, totalAmount: amount }, { onSuccess: onDone });
     } else {

@@ -51,6 +51,11 @@ describe("reconcile", () => {
     expect(result.issues.some((issue) => /unknown type/.test(issue))).toBe(false);
   });
 
+  it("flags a person signed up twice for one day", () => {
+    const doubled = [...meals, { ChargeAmount: 0, IsCharged: false, MealDate: "2026-11-15", UserId: "u1", UserName: "A" }];
+    expect(reconcile(expenses, ledger, doubled).days.find((day) => day.date === "2026-11-15")?.issues.some((issue) => /2 sign-ups/.test(issue))).toBe(true);
+  });
+
   it("ignores uncharged sign-ups", () => {
     const result = reconcile(expenses.slice(0, 1), ledger, [...meals, { ChargeAmount: 0, IsCharged: false, MealDate: "2026-11-16", UserId: "u1" }]);
     expect(result.days.find((day) => day.date === "2026-11-16")?.issues).toEqual([]);

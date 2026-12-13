@@ -103,6 +103,15 @@ export function reconcile(expenses: ExpenseRecord[], ledger: LedgerEntry[], meal
     }
   }
 
+  const signups = new Map<string, { count: number; name: string }>();
+  for (const meal of meals) {
+    const key = `${meal.MealDate}|${meal.UserId}`;
+    signups.set(key, { count: (signups.get(key)?.count ?? 0) + 1, name: String(meal.UserName ?? meal.UserId ?? "") });
+  }
+  for (const [key, { count, name }] of signups) {
+    if (count > 1) day(key.split("|")[0] ?? "").issues.push(`${name} has ${count} sign-ups on this day; open the day and save it to remove the extra.`);
+  }
+
   for (const meal of meals) {
     const current = day(String(meal.MealDate ?? ""));
     if (meal.IsCharged) {
